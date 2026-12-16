@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flowza</title>
+<style>
+  body{margin:0;min-height:100vh;background:radial-gradient(60vmax 40vmax at 10% -10%,#ff3fb455,transparent),radial-gradient(50vmax 36vmax at 100% 10%,#8a4dff55,transparent),#0e0615;color:#f6ecfb;font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;justify-content:center;padding:48px 16px}
+  main{width:100%;max-width:640px}
+  h1{font-size:1.6rem;margin:0 0 20px;letter-spacing:-.02em}
+  .drop{border:2px dashed rgba(255,120,220,.35);border-radius:16px;padding:40px 20px;text-align:center;cursor:pointer;transition:border-color .15s}
+  .drop:hover,.drop.over{border-color:#ff3fb4}
+  .drop p{margin:0;color:#b49ac6}
+  input[type=file]{display:none}
+  ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px}
+  li{display:flex;align-items:center;gap:14px;background:rgba(30,14,44,.7);border:1px solid rgba(255,120,220,.18);border-radius:14px;padding:12px 16px}
+  .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .s{color:#b49ac6;font-size:.9rem;white-space:nowrap}
+  .bar{height:4px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;width:80px}
+  .bar div{height:100%;background:linear-gradient(135deg,#ff3fb4,#8a4dff);width:0%}
+  #linkbox{margin-top:24px;display:none}
+  #linkbox a{color:#ff7fd6;word-break:break-all}
+  .copybtn{background:linear-gradient(135deg,#ff3fb4,#8a4dff);color:#fff;border:none;border-radius:10px;padding:8px 16px;font-weight:600;cursor:pointer;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Flowza</h1>
+  <div class="drop" id="drop">
+    <p>Dateien hierher ziehen oder klicken zum Auswählen</p>
+    <input type="file" id="fileInput" multiple>
+  </div>
+  <ul id="list"></ul>
+  <div id="linkbox">
+    <p>Teile diesen Link:</p>
+    <a id="link" href="#" target="_blank"></a><br>
+    <button class="copybtn" id="copyBtn">Link kopieren</button>
+  </div>
+</main>
+
+<script>
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+const list = document.getElementById('list');
+const linkbox = document.getElementById('linkbox');
+const linkEl = document.getElementById('link');
+const copyBtn = document.getElementById('copyBtn');
+
+let folderId = null;
+
+async function ensureFolder() {
+  if (folderId) return folderId;
+  const res = await fetch('/api/folder', { method: 'POST' });
+  const data = await res.json();
+  folderId = data.id;
+  const url = `${location.origin}/d/${folderId}`;
+  linkEl.href = url;
+  linkEl.textContent = url;
+  linkbox.style.display = 'block';
+  return folderId;
+}
+
+function addRow(name) {
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="n">${name}</span><span class="bar"><div></div></span><span class="s">0%</span>`;
+  list.appendChild(li);
+  return li;
+}
+
+async function uploadFile(file) {
+  const id = await ensureFolder();
+  const li = addRow(file.name);
+  const bar = li.querySelector('.bar div');
+  const pct = li.querySelector('.s');
+
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/upload/${id}`);
+    xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable) {
+        const p = Math.round((e.loaded / e.total) * 100);
+        bar.style.width = p + '%';
+        pct.textContent = p + '%';
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        pct.textContent = 'fertig';
+        resolve();
+      } else {
+        pct.textContent = 'fehler';
+        reject(new Error(xhr.responseText));
+      }
+    };
+    xhr.onerror = () => { pct.textContent = 'fehler'; reject(new Error('network error')); };
+    xhr.send(file);
+  });
+}
+
+function handleFiles(files) {
+  [...files].forEach(uploadFile);
+}
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+['dragover', 'dragenter'].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); })
+);
+['dragleave', 'drop'].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); })
+);
+drop.addEventListener('drop', e => {
+  e.preventDefault();
+  handleFiles(e.dataTransfer.files);
+});
+
+copyBtn.addEventListener('click', () => {
+  navigator.clipboard.writeText(linkEl.href);
+  copyBtn.textContent = 'Kopiert!';
+  setTimeout(() => copyBtn.textContent = 'Link kopieren', 1500);
+});
+</script>
+</body>
+</html>
