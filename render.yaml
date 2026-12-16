@@ -1,0 +1,21 @@
+# Optional: Render "Blueprint". Ohne diese Datei geht auch die manuelle Einrichtung (siehe README).
+services:
+  - type: web
+    name: flowza
+    runtime: node
+    plan: free            # Free: Uploads gehen bei Neustart/Deploy verloren. Für Dauer-Speicher: Bezahlplan + Disk (siehe unten)
+    buildCommand: "echo no build"
+    startCommand: node server.js
+    envVars:
+      - key: KEEP_DAYS
+        value: "30"
+      - key: MAX_GB
+        value: "2"
+    # --- Dauerhafter Speicher (nur Bezahlplan): plan auf "starter" ändern und diese Zeilen aktivieren ---
+    # disk:
+    #   name: uploads
+    #   mountPath: /data
+    #   sizeGB: 10
+    # und bei envVars zusätzlich:
+    #   - key: UPLOAD_DIR
+    #     value: /data
