@@ -1,7 +1,0 @@
-{
-  "name": "flowza",
-  "version": "2.0.0",
-  "private": true,
-  "description": "Flowza – Datei-Upload und Sharing mit Backblaze B2 Backend (Vercel-Version)",
-  "engines": { "node": ">=18" }
-}
